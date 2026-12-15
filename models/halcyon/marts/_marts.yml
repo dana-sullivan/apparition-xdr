@@ -1,0 +1,606 @@
+version: 2
+
+models:
+  - name: mart_halcyon_daily_active_devices
+    description: >
+      Daily active devices by customer. Industry, region, and the operating MSP
+      are attributes of that row, so a sum grouped by any of them is the cut.
+      Summing active_devices across customers is company DAD. Resale-only
+      coverage leaves operating_msp_id null.
+    columns:
+      - name: customer_day_id
+        description: upload date and customer. One row per customer-day with at least one upload.
+        data_tests: [unique, not_null]
+      - name: upload_date
+        description: Day the devices were active.
+        data_tests: [not_null]
+      - name: is_weekday
+        description: Monday through Friday. Weekend DAD is lower because laptops go quiet.
+      - name: customer_id
+        description: Tenant.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_halcyon_customers')
+                field: customer_id
+      - name: customer_name
+        description: Tenant name at extract time.
+      - name: industry
+        description: Customer industry. Group by this for the industry cut.
+      - name: region
+        description: Customer region. Group by this for the region cut.
+      - name: country
+        description: Customer country.
+      - name: plan
+        description: Customer plan.
+      - name: customer_status
+        description: active or churned as of the extract, not as of this historical day.
+      - name: operating_msp_id
+        description: Partner operating the tenant that day. Null when the tenant is direct for usage.
+      - name: operating_msp_name
+        description: Name of that partner.
+      - name: active_devices
+        description: Distinct devices that uploaded. This is the daily active device count.
+        data_tests: [not_null]
+
+  - name: mart_halcyon_weekly_active_devices
+    description: >
+      Weekly active devices by customer. The week starts Monday and is labeled
+      as an ISO week. A device counts once if it uploaded on any day of the week.
+      Do not sum daily active devices to get this.
+    columns:
+      - name: customer_week_id
+        description: Week start and customer.
+        data_tests: [unique, not_null]
+      - name: week_start
+        description: Monday of the ISO week.
+        data_tests: [not_null]
+      - name: iso_week
+        description: ISO year and week, for example 2026-W48.
+      - name: customer_id
+        description: Tenant.
+        data_tests: [not_null]
+      - name: customer_name
+        description: Tenant name.
+      - name: industry
+        description: Customer industry.
+      - name: region
+        description: Customer region.
+      - name: plan
+        description: Customer plan.
+      - name: operating_msp_id
+        description: Operating partner on the last active day of the week for that customer.
+      - name: operating_msp_name
+        description: Name of that partner.
+      - name: active_devices
+        description: Distinct devices with an upload in the week.
+        data_tests: [not_null]
+
+  - name: mart_halcyon_monthly_active_devices
+    description: >
+      Monthly active devices by customer. A device counts once in the calendar
+      month. The last month is partial when the extract does not end on a month boundary.
+    columns:
+      - name: customer_month_id
+        description: Month and customer.
+        data_tests: [unique, not_null]
+      - name: month
+        description: Calendar month, YYYY-MM.
+        data_tests: [not_null]
+      - name: month_start
+        description: First day of that month.
+      - name: customer_id
+        description: Tenant.
+        data_tests: [not_null]
+      - name: customer_name
+        description: Tenant name.
+      - name: industry
+        description: Customer industry.
+      - name: region
+        description: Customer region.
+      - name: plan
+        description: Customer plan.
+      - name: operating_msp_id
+        description: Operating partner on the last active day of the month for that customer.
+      - name: operating_msp_name
+        description: Name of that partner.
+      - name: active_devices
+        description: Distinct devices with an upload in the month.
+        data_tests: [not_null]
+
+  - name: mart_halcyon_license_utilization
+    description: >
+      Peak daily active devices over the 28 days ending on the extract's last
+      day, divided by current licensed seats. entity_level customer is the
+      consuming contract. msp_pool is the wholesale commit. book is Halcyon's
+      overall utilization, the figure to compare with the app's ~80 percent.
+    columns:
+      - name: utilization_id
+        description: entity level and entity id.
+        data_tests: [unique, not_null]
+      - name: as_of_date
+        description: Last upload day in the extract. The window is the 28 days ending here.
+      - name: window_start
+        description: First day of the 28-day window, inclusive.
+      - name: entity_level
+        description: customer, msp_pool, or book.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['book', 'customer', 'msp_pool']
+      - name: entity_id
+        description: customer_id, msp_id, or the literal halcyon for the book.
+        data_tests: [not_null]
+      - name: customer_id
+        description: Set on customer rows. Null on pools and the book.
+      - name: msp_id
+        description: Seller of a resale contract, or the pool's MSP. Null on direct customers and the book.
+      - name: contract_id
+        description: Consuming contract or pool contract. Null on the book row.
+      - name: contract_type
+        description: direct, msp_customer, or msp_partner. Null on the book row.
+      - name: active_devices
+        description: Peak daily active devices in the window. For a pool, the sum of its resale customers' peaks.
+        data_tests: [not_null]
+      - name: licensed_seats
+        description: Current seats on the contract, or Halcyon-sold seats for the book.
+      - name: utilization
+        description: active_devices divided by licensed_seats. Null when seats are zero.
+      - name: position
+        description: over above 100 percent, shelfware under 85 percent, otherwise within. Same bands as the console.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['over', 'shelfware', 'within']
+
+  - name: mart_halcyon_customer_arr
+    description: >
+      Current ARR and MRR for each customer that has an active consuming contract.
+      contract_arr_usd is what the buyer pays. halcyon_arr_usd is Halcyon's own
+      ARR allocated to that customer on the last day. Those two differ when an
+      MSP marks up a wholesale pool.
+    columns:
+      - name: customer_id
+        description: Tenant with an active direct or msp_customer contract.
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_name
+        description: Tenant name.
+      - name: industry
+        description: Customer industry.
+      - name: region
+        description: Customer region.
+      - name: contract_id
+        description: Active consuming contract. A quote is never chosen.
+      - name: contract_type
+        description: direct or msp_customer.
+      - name: seller
+        description: halcyon on direct paper, otherwise the reselling MSP.
+      - name: currency
+        description: Currency of the consuming contract. The USD columns are already converted.
+      - name: plan
+        description: Plan on the paper.
+      - name: licensed_seats
+        description: Current seats on that contract.
+      - name: contract_arr_usd
+        description: Stored ARR on the consuming contract, converted to USD.
+      - name: contract_mrr_usd
+        description: contract_arr_usd divided by 12.
+      - name: halcyon_arr_usd
+        description: Halcyon ARR allocated to the customer on the as-of day. A share of wholesale, or the full direct amount.
+      - name: halcyon_mrr_usd
+        description: halcyon_arr_usd divided by 12.
+      - name: billing_msp_id
+        description: MSP pool the wholesale share came from. Null on direct paper.
+      - name: as_of_date
+        description: Last upload day. The allocated ARR is as of this day, not a month-end.
+
+  - name: mart_halcyon_msp_arr
+    description: >
+      Wholesale ARR Halcyon bills each MSP, and the resale ARR the MSP bills onward.
+      Only resale is not Halcyon revenue. Partners with neither a pool nor resale paper are omitted.
+    columns:
+      - name: msp_id
+        description: Partner.
+        data_tests:
+          - unique
+          - not_null
+      - name: msp_name
+        description: Partner name.
+      - name: partner_tier
+        description: Discount tier on the pool.
+      - name: msp_type
+        description: MSP, MDR, MSSP, or reseller.
+      - name: halcyon_arr_usd
+        description: Active msp_partner ARR converted to USD. This is what Halcyon bills the MSP.
+      - name: halcyon_mrr_usd
+        description: halcyon_arr_usd divided by 12.
+      - name: resale_arr_usd
+        description: Active msp_customer ARR the MSP bills, in USD. Not Halcyon revenue.
+      - name: pooled_seats
+        description: Seats on the active wholesale contract.
+
+  - name: mart_halcyon_nrr_grr
+    description: >
+      Monthly net and gross revenue retention on Halcyon ARR by customer.
+      The first month is compared with the day before that month, matching the
+      simulator, so a seat change on the first is visible. See metrics.md.
+    columns:
+      - name: month
+        description: Month of the ending snapshot.
+        data_tests: [unique, not_null]
+      - name: starting_arr
+        description: Positive ARR at the previous snapshot.
+      - name: new_arr
+        description: ARR from logos that were not positive at the open.
+      - name: expansion_arr
+        description: Growth from logos that stayed positive.
+      - name: contraction_arr
+        description: Shrink from logos that stayed positive.
+      - name: churned_arr
+        description: ARR that went to zero.
+      - name: ending_arr
+        description: Starting plus new plus expansion, minus contraction and churn.
+      - name: nrr
+        description: Net revenue retention. Keeps expansion. Null when starting ARR is zero.
+      - name: grr
+        description: Gross revenue retention. Drops expansion. Null when starting ARR is zero.
+      - name: starting_logos
+        description: Logos with ARR at the open.
+      - name: new_logos
+        description: Logos that arrived or returned from zero.
+      - name: churned_logos
+        description: Logos that went to zero.
+      - name: ending_logos
+        description: Logos with ARR at the close.
+      - name: logo_churn
+        description: Churned logos divided by starting logos.
+
+  - name: mart_halcyon_cohort_nrr
+    description: Cohort NRR. Each cohort is the set of customers whose first positive Halcyon ARR fell in that month.
+    columns:
+      - name: cohort_month_id
+        description: Cohort month and measured month.
+        data_tests: [unique, not_null]
+      - name: cohort_month
+        description: First month the cohort had ARR.
+        data_tests: [not_null]
+      - name: month
+        description: Month being measured.
+        data_tests: [not_null]
+      - name: logos
+        description: Customers originally in the cohort. Churn does not reduce this count.
+      - name: base_arr
+        description: Cohort ARR in the cohort month.
+      - name: arr_usd
+        description: Cohort ARR in the measured month, churned logos at zero.
+      - name: nrr
+        description: arr_usd divided by base_arr. 1 in the cohort month.
+
+  - name: mart_halcyon_daily_cogs
+    description: >
+      Customer-day COGS by component, plus the subscription and usage revenue
+      recognized that day. Days with no upload and no in-force Halcyon ARR are
+      dropped, matching the simulator. Egress is included in total_cogs and
+      also broken out so it can be removed to match the app's daily_cogs.
+    columns:
+      - name: customer_day_id
+        description: usage date and customer.
+        data_tests: [unique, not_null]
+      - name: usage_date
+        description: Day being costed.
+        data_tests: [not_null]
+      - name: customer_id
+        description: Tenant.
+        data_tests: [not_null]
+      - name: industry
+        description: Customer industry.
+      - name: region
+        description: Customer region.
+      - name: plan
+        description: Customer plan.
+      - name: operating_msp_id
+        description: Partner operating the tenant. Null when usage is direct.
+      - name: billing_msp_id
+        description: MSP whose wholesale pool is allocated here. Null on direct revenue.
+      - name: billing_channel
+        description: msp when a wholesale share is present, otherwise direct.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['direct', 'msp']
+      - name: devices_active
+        description: Devices that uploaded. The fixed-cost denominator uses this.
+      - name: gb_ingested
+        description: All-source gigabytes ingested.
+      - name: gb_hot
+        description: Hot gigabytes retained.
+      - name: gb_cold
+        description: Cold gigabytes retained.
+      - name: events
+        description: All-source events.
+      - name: ingest_cost
+        description: Ingest component.
+      - name: hot_storage_cost
+        description: Hot storage component.
+      - name: cold_storage_cost
+        description: Cold storage component.
+      - name: compute_cost
+        description: Event compute. Does not include query scans.
+      - name: query_scan_cost
+        description: Tier-weighted scan component.
+      - name: egress_cost
+        description: Data transfer out. Included in total_cogs. Excluded from total_cogs_ex_egress.
+      - name: allocated_cost
+        description: Support, SOC tooling, and threat intel allocated to this tenant.
+      - name: total_cogs
+        description: Sum of every component, including egress.
+      - name: total_cogs_ex_egress
+        description: total_cogs minus egress. Use this to reconcile to the app's daily_cogs.total_cogs.
+      - name: halcyon_arr_unrounded
+        description: Halcyon ARR allocated to the customer that day, before cent rounding.
+      - name: subscription_revenue
+        description: halcyon_arr_unrounded divided by 365. Not rounded at the day grain.
+      - name: usage_revenue
+        description: Lake overage revenue, which includes ingest overage and the daily slice of a retention add-on.
+
+  - name: mart_halcyon_monthly_margin
+    description: >
+      One row per customer per month in the usage window. COGS components,
+      recognized revenue, and gross margin. Sum across customers for the company.
+      Group by billing_msp_id for the wholesale book, or operating_msp_id for
+      the partner who runs the SOC. Direct customers have a null billing MSP,
+      so they are not inside an MSP's billed margin.
+    columns:
+      - name: customer_month_id
+        description: Month and customer.
+        data_tests: [unique, not_null]
+      - name: month
+        description: Calendar month, YYYY-MM. The first and last months can be partial.
+        data_tests: [not_null]
+      - name: customer_id
+        description: Tenant.
+        data_tests: [not_null]
+      - name: customer_name
+        description: Tenant name.
+      - name: industry
+        description: Customer industry.
+      - name: region
+        description: Customer region.
+      - name: plan
+        description: Customer plan.
+      - name: operating_msp_id
+        description: Operating partner on the last day of the month present in the extract.
+      - name: billing_msp_id
+        description: Billing MSP on that same day. Null when the month closes on direct paper.
+      - name: billing_channel
+        description: direct or msp on the last day of the month.
+      - name: days
+        description: Customer-days present in the month. Not the number of calendar days when the month is partial.
+      - name: device_days
+        description: Sum of daily active devices. Divide by days for the average.
+      - name: avg_active_devices
+        description: device_days divided by days. Uses observed days, not a padded calendar.
+      - name: gb_ingested
+        description: Sum of daily ingest.
+      - name: events
+        description: Sum of daily events.
+      - name: ingest_cost
+        description: Sum of daily ingest cost.
+      - name: hot_storage_cost
+        description: Sum of daily hot storage cost.
+      - name: cold_storage_cost
+        description: Sum of daily cold storage cost.
+      - name: compute_cost
+        description: Sum of daily compute cost.
+      - name: query_scan_cost
+        description: Sum of daily query scan cost.
+      - name: egress_cost
+        description: Sum of daily egress cost.
+      - name: allocated_cost
+        description: Sum of daily allocated fixed cost.
+      - name: total_cogs
+        description: Sum of daily total COGS, including egress.
+      - name: total_cogs_ex_egress
+        description: Sum of daily COGS without egress. Reconciles to the simulator's monthly total_cogs.
+      - name: subscription_revenue
+        description: Sum of daily ARR / 365, rounded to the cent at the month.
+      - name: usage_revenue
+        description: Sum of daily overage and add-on revenue.
+      - name: recognized_revenue
+        description: Subscription plus usage revenue.
+      - name: gross_margin
+        description: recognized_revenue minus total_cogs.
+      - name: gross_margin_pct
+        description: gross_margin divided by recognized_revenue. Null when revenue is zero.
+      - name: gross_margin_pct_ex_egress
+        description: Margin percentage if egress is left out of COGS, which is how the app's economics page behaves.
+
+  - name: mart_halcyon_datalake_usage
+    description: >
+      Upload and download gigabytes by day and the lake's categorical labels.
+      Hourly buckets are rolled to the day. gb is bytes moved. scanned_gb is
+      bytes a query read and is zero on ingest rows.
+    columns:
+      - name: usage_id
+        description: Concatenation of the grouping columns. Unique for this grain.
+        data_tests: [unique, not_null]
+      - name: usage_date
+        description: Calendar day of the bucket.
+        data_tests: [not_null]
+      - name: customer_id
+        description: Tenant.
+        data_tests: [not_null]
+      - name: industry
+        description: Customer industry, so a source mix can be cut without another join.
+      - name: region
+        description: Customer region.
+      - name: direction
+        description: ingest or egress.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['egress', 'ingest']
+      - name: source_type
+        description: Feed. lake on downloads.
+      - name: data_category
+        description: Telemetry category. Null is not expected on current rows but is retained if the simulator leaves it blank.
+      - name: storage_tier
+        description: hot, warm, cold, or archive.
+      - name: device_type
+        description: Endpoint class on uploads. Often null on non-endpoint rows.
+      - name: upload_type
+        description: How an upload was sent. Null on downloads.
+      - name: request_type
+        description: What kind of download it was. Null on uploads.
+      - name: initiator_type
+        description: Who started a download. Null on uploads.
+      - name: retention_tier
+        description: Retention label on uploads.
+      - name: severity_band
+        description: Severity label on uploads.
+      - name: compression
+        description: gzip, zstd, or none on uploads.
+      - name: result_status
+        description: Outcome of a download.
+      - name: time_range_bucket
+        description: Lookback of a download.
+      - name: ingest_region
+        description: Cloud region of an upload.
+      - name: form_factor
+        description: laptop or server on endpoint uploads.
+      - name: os_family
+        description: windows, macos, or linux on endpoint uploads.
+      - name: gb
+        description: Gigabytes uploaded, or gigabytes that left on a download.
+      - name: scanned_gb
+        description: Gigabytes scanned. Zero on ingest.
+      - name: events
+        description: Events on ingest rows. Zero on downloads.
+      - name: transfer_rows
+        description: How many metering rows were rolled into this aggregate.
+
+  - name: mart_halcyon_customer_360
+    description: >
+      One row per customer. Joins identity, the last day's usage, trailing-28
+      utilization, current ARR, and margin for the latest complete month.
+      health_flag prefers churned, then over-deployed, then unprofitable, then
+      shelfware. Dana can reorder that priority; the inputs are separate columns.
+    columns:
+      - name: customer_id
+        description: Tenant, including churned logos that no longer have a contract.
+        data_tests: [unique, not_null]
+      - name: customer_name
+        description: Tenant name.
+      - name: industry
+        description: Customer industry.
+      - name: region
+        description: Customer region.
+      - name: country
+        description: Customer country.
+      - name: plan
+        description: Plan on the customer record.
+      - name: status
+        description: active or churned.
+      - name: employee_count
+        description: Headcount. Context for seat and fleet size, not a metric by itself.
+      - name: signup_date
+        description: When the tenant was created.
+      - name: churned_date
+        description: When the tenant left. Null if still active.
+      - name: operating_msp_id
+        description: Operating partner on the last active day, else on the margin month.
+      - name: operating_msp_name
+        description: Name of that partner.
+      - name: billing_msp_id
+        description: MSP billed for the wholesale share on the as-of day. Null on direct paper and on churned logos.
+      - name: contract_id
+        description: Active consuming contract. Null when the logo has churned off paper.
+      - name: contract_type
+        description: direct or msp_customer when a contract is active.
+      - name: contract_seller
+        description: Who sells that contract.
+      - name: licensed_seats
+        description: Current seats. Null when there is no active consuming contract.
+      - name: contract_arr_usd
+        description: What the buyer pays, in USD. Null when there is no active contract.
+      - name: contract_mrr_usd
+        description: contract ARR divided by 12.
+      - name: halcyon_arr_usd
+        description: Halcyon ARR allocated to the customer. Null when the customer is absent from the as-of allocation.
+      - name: halcyon_mrr_usd
+        description: Halcyon ARR divided by 12.
+      - name: last_day_active_devices
+        description: Devices that uploaded on the extract's last day. Zero when the tenant was dark, which is common on a weekend.
+      - name: peak_active_devices_28d
+        description: Peak daily active devices in the trailing 28 days. The utilization numerator.
+      - name: utilization
+        description: Peak divided by current seats. Null without an active contract.
+      - name: utilization_position
+        description: over, shelfware, or within. Null without seats.
+      - name: margin_month
+        description: Latest complete month used for the margin columns. The open month is used only when the extract starts on the 1st.
+      - name: recognized_revenue
+        description: Recognized revenue in that margin month.
+      - name: total_cogs
+        description: COGS in that margin month, including egress.
+      - name: gross_margin
+        description: Revenue minus COGS in that margin month.
+      - name: gross_margin_pct
+        description: Margin ratio in that month. Negative means the tenant is unprofitable.
+      - name: open_late_invoices
+        description: Invoices still unpaid past the due date. Paid-late invoices are not counted.
+      - name: health_flag
+        description: churned, over_deployed, unprofitable, shelfware, or healthy, in that priority order.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['churned', 'healthy', 'over_deployed', 'shelfware', 'unprofitable']
+
+  - name: mart_halcyon_company_snapshot
+    description: >
+      One row for the extract. last_day_active_devices is the calendar end and
+      is low on a weekend. latest_weekday_active_devices is the comparison for
+      the app's weekday active-device count. halcyon_arr_usd is the run rate.
+      gross_margin_pct covers the whole usage window and includes egress.
+    columns:
+      - name: as_of_date
+        description: Last upload day in the extract.
+        data_tests: [unique, not_null]
+      - name: latest_weekday
+        description: Latest Monday-through-Friday in the extract.
+      - name: last_day_active_devices
+        description: Company DAD on as_of_date. Weekend values are not comparable to a weekday console screenshot.
+      - name: latest_weekday_active_devices
+        description: Company DAD on the most recent Monday–Friday. A busy mid-week day is the comparison for about 18.8 thousand; a Friday can be lower.
+      - name: halcyon_arr_usd
+        description: Run-rate ARR Halcyon bills. Direct paper plus wholesale, in USD.
+      - name: halcyon_mrr_usd
+        description: That ARR divided by 12.
+      - name: resale_arr_usd
+        description: What customers pay MSPs. Not included in halcyon_arr_usd.
+      - name: licensed_seats
+        description: Seats Halcyon has sold on active direct and wholesale contracts.
+      - name: peak_active_devices_28d
+        description: Sum of customer peaks over the trailing 28 days. The utilization numerator.
+      - name: utilization
+        description: Book utilization. Peak active devices divided by Halcyon-sold seats.
+      - name: recognized_revenue
+        description: Sum of customer-month recognized revenue across the extract.
+      - name: total_cogs
+        description: Sum of customer-month COGS, including egress.
+      - name: egress_cost
+        description: Egress included in total_cogs.
+      - name: total_cogs_ex_egress
+        description: COGS without egress, for comparison with the app.
+      - name: gross_margin
+        description: recognized_revenue minus total_cogs.
+      - name: gross_margin_pct
+        description: Margin ratio including egress.
+      - name: gross_margin_pct_ex_egress
+        description: Margin ratio excluding egress, which is the app's economics definition.

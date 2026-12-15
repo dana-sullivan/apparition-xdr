@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Unit economics{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Growth</p>
+    <h1>Unit economics</h1>
+  </div>
+  <p class="page-note">Halcyon's recognized revenue against cloud COGS. Resale markup stays with the MSP. Rates live in <code>config/unit_economics.toml</code>.</p>
+</header>
+{% if not has_data %}
+<section class="card">
+  <h2>No unit economics yet</h2>
+  <p class="muted">Rebuild usage with <code>python -m simulator.devices --backfill-days 180</code>. That fills daily COGS and the monthly margin tables from the upload stream.</p>
+</section>
+{% else %}
+<section class="stats">
+  <article class="stat"><span>{% if scoped %}Book revenue{% else %}Recognized revenue{% endif %}</span><b class="stat-date">{{ revenue_label }}</b></article>
+  <article class="stat"><span>COGS</span><b class="stat-date">{{ cogs_label }}</b></article>
+  <article class="stat"><span>Gross margin</span><b>{{ margin_label }}</b></article>
+  <article class="stat"><span>COGS per device, this window</span><b class="stat-date">{{ cogs_device_label }}</b></article>
+</section>
+<section class="stats" style="margin-top: 14px">
+  <article class="stat"><span>Latest NRR</span><b>{{ nrr_label }}</b></article>
+  <article class="stat"><span>Latest GRR</span><b>{{ grr_label }}</b></article>
+  <article class="stat"><span>Logo churn</span><b>{{ logo_label }}</b></article>
+  <article class="stat"><span>Logos, latest month</span><b>{{ ending_logos }}</b></article>
+</section>
+<section class="card" style="margin-top: 14px">
+  <header class="card-head">
+    <h2>Revenue and COGS by month</h2>
+  </header>
+  <p class="muted">Brass is recognized revenue. Blue is COGS. A partial final month is shorter, so both bars step down together.</p>
+  <div class="bars months" role="img" aria-label="Monthly revenue and COGS">
+    {% for bar in series %}
+    <div class="bar">
+      <div class="bar-pair">
+        <div class="bar-track"><div class="bar-fill" style="--pct: {{ bar.revenue_pct }}"></div></div>
+        <div class="bar-track"><div class="bar-fill alt" style="--pct: {{ bar.cogs_pct }}"></div></div>
+      </div>
+      <span>{{ bar.label }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+<section class="card" style="margin-top: 14px">
+  <h2>ARR bridge</h2>
+  <p class="muted">Point-in-time Halcyon ARR. NRR keeps expansion. GRR does not. Logo churn is logos lost divided by logos at the start of the month.</p>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Month</th>
+          <th>Starting</th>
+          <th>New</th>
+          <th>Expansion</th>
+          <th>Contraction</th>
+          <th>Churned</th>
+          <th>Ending</th>
+          <th>NRR</th>
+          <th>GRR</th>
+          <th>Logo churn</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in bridge %}
+        <tr>
+          <td class="mono">{{ row.month }}</td>
+          <td>{{ row.starting_label }}</td>
+          <td>{{ row.new_label }}</td>
+          <td>{{ row.expansion_label }}</td>
+          <td>{{ row.contraction_label }}</td>
+          <td>{{ row.churn_label }}</td>
+          <td>{{ row.ending_label }}</td>
+          <td>{{ row.nrr_label }}</td>
+          <td>{{ row.grr_label }}</td>
+          <td>{{ row.logo_label }} <small>{{ row.churned_logos }}/{{ row.starting_logos }}</small></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<div class="table-wrap" style="margin-top: 14px">
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Customer</th>
+        <th>Channel</th>
+        <th>Revenue</th>
+        <th>COGS</th>
+        <th>Margin</th>
+        <th>COGS / device</th>
+        <th>Revenue / device</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for customer in customers %}
+      <tr>
+        <td><strong>{{ customer.name }}</strong><small>{{ customer.industry }} · {{ customer.plan }} · {{ customer.region }}</small></td>
+        <td>{{ customer.channel }}</td>
+        <td>{{ customer.revenue_label }}</td>
+        <td>{{ customer.cogs_label }}</td>
+        <td>{{ customer.margin_label }}{% if customer.flag %} <span class="pill {{ 'over' if customer.flag == 'unprofitable' else 'shelfware' }}">{{ customer.flag }}</span>{% endif %}</td>
+        <td>{{ customer.cogs_device_label }}</td>
+        <td>{{ customer.revenue_device_label }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<section class="card" style="margin-top: 14px">
+  <h2>Channel and plan</h2>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr><th>Slice</th><th>Revenue</th><th>COGS</th><th>Margin</th></tr>
+      </thead>
+      <tbody>
+        {% for row in channels %}
+        <tr>
+          <td>Channel · {{ row.key }}</td>
+          <td>{{ row.revenue_label }}</td>
+          <td>{{ row.cogs_label }}</td>
+          <td>{{ row.margin_label }}</td>
+        </tr>
+        {% endfor %}
+        {% for row in msps %}
+        <tr>
+          <td>MSP · {{ row.name or row.key }}{% if row.flag %} <span class="pill late">{{ row.flag }}</span>{% endif %}</td>
+          <td>{{ row.revenue_label }}</td>
+          <td>{{ row.cogs_label }}</td>
+          <td>{{ row.margin_label }}</td>
+        </tr>
+        {% endfor %}
+        {% for row in plans %}
+        <tr>
+          <td>Plan · {{ row.key }}</td>
+          <td>{{ row.revenue_label }}</td>
+          <td>{{ row.cogs_label }}</td>
+          <td>{{ row.margin_label }}</td>
+        </tr>
+        {% endfor %}
+        {% for row in industries %}
+        <tr>
+          <td>Industry · {{ row.key }}</td>
+          <td>{{ row.revenue_label }}</td>
+          <td>{{ row.cogs_label }}</td>
+          <td>{{ row.margin_label }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

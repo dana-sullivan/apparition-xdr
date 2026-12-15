@@ -1,0 +1,302 @@
+version: 2
+
+models:
+  - name: int_halcyon_rates
+    description: One row. Planning rates, FX, and scan-tier multiples pivoted so later models can cross join them.
+    columns:
+      - name: ingest_usd_per_gb
+        description: USD charged to COGS per ingested gigabyte.
+        data_tests: [not_null]
+      - name: hot_storage_usd_per_gb_month
+        description: USD per hot gigabyte-month. Divided by the days in the month to get a daily charge.
+        data_tests: [not_null]
+      - name: cold_storage_usd_per_gb_month
+        description: USD per cold gigabyte-month, divided the same way.
+        data_tests: [not_null]
+      - name: compute_usd_per_million_events
+        description: USD per million events for parse and a cheap detection pass.
+        data_tests: [not_null]
+      - name: support_monthly
+        description: Fixed monthly support pool, spread across tenants that uploaded that day.
+        data_tests: [not_null]
+      - name: soc_tooling_monthly
+        description: Fixed monthly SOC tooling pool, spread by active devices.
+        data_tests: [not_null]
+      - name: threat_intel_monthly
+        description: Fixed monthly threat-intel pool, split equally across tenants that uploaded.
+        data_tests: [not_null]
+      - name: support_by_customer
+        description: Share of support split per active tenant. With support_by_device this sums to 1.
+        data_tests: [not_null]
+      - name: support_by_device
+        description: Share of support split by active devices.
+        data_tests: [not_null]
+      - name: soc_tooling_by_device
+        description: Weight of SOC tooling on active devices. The rate card sets this to 1.
+        data_tests: [not_null]
+      - name: threat_intel_by_customer
+        description: Weight of threat intel on active tenants. The rate card sets this to 1.
+        data_tests: [not_null]
+      - name: query_usd_per_gb
+        description: Base USD per scanned gigabyte, before the storage-tier multiple.
+        data_tests: [not_null]
+      - name: egress_usd_per_gb
+        description: USD per gigabyte that leaves the tenant.
+        data_tests: [not_null]
+      - name: overage_usd_per_gb
+        description: USD per overage gigabyte charged as revenue, not as COGS.
+        data_tests: [not_null]
+      - name: query_tier_hot
+        description: Scan multiple for hot. 1 on the current card.
+        data_tests: [not_null]
+      - name: query_tier_warm
+        description: Scan multiple for warm.
+        data_tests: [not_null]
+      - name: query_tier_cold
+        description: Scan multiple for cold.
+        data_tests: [not_null]
+      - name: query_tier_archive
+        description: Scan multiple for archive.
+        data_tests: [not_null]
+      - name: year_days
+        description: Divisor for recognized subscription revenue. 365, including leap years, matching the app.
+        data_tests: [not_null]
+      - name: fx_usd
+        description: USD per 1 USD. Identity rate.
+        data_tests: [not_null]
+      - name: fx_gbp
+        description: USD per 1 GBP. Demo rate, not a live quote.
+        data_tests: [not_null]
+      - name: fx_eur
+        description: USD per 1 EUR.
+        data_tests: [not_null]
+      - name: fx_cad
+        description: USD per 1 CAD.
+        data_tests: [not_null]
+      - name: fx_sgd
+        description: USD per 1 SGD.
+        data_tests: [not_null]
+
+  - name: int_halcyon_device_days
+    description: >
+      One row per device per day it uploaded. That presence is the active-device
+      definition. operating_msp_id is null when nobody operates the tenant,
+      including resale-only coverage.
+    columns:
+      - name: upload_date
+        description: Day the device uploaded.
+        data_tests: [not_null]
+      - name: customer_id
+        description: Tenant that owns the device.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_halcyon_customers')
+                field: customer_id
+      - name: device_id
+        description: Endpoint. Repeated uploads on the same day collapse to one row.
+        data_tests: [not_null]
+      - name: operating_msp_id
+        description: Partner operating the tenant that day. Null means the tenant is direct for usage, even if a reseller sold the seats.
+
+  - name: int_halcyon_priced_contract_day
+    description: >
+      In-force contracts by day, with seats after amendments and ARR in USD.
+      Quotes are excluded. A contract is in force on start_date and stops being
+      in force on end_date.
+    columns:
+      - name: usage_date
+        description: Day the seat count and ARR apply.
+        data_tests: [not_null]
+      - name: contract_id
+        description: Contract in force that day.
+        data_tests: [not_null]
+      - name: contract_type
+        description: direct, msp_partner, or msp_customer.
+      - name: seller
+        description: halcyon or the reselling MSP.
+      - name: buyer
+        description: Customer, or the MSP when the row is a wholesale pool.
+      - name: currency
+        description: Original contract currency. arr_usd has already been converted.
+      - name: seats
+        description: Seats in force that day, after amendments.
+      - name: arr_usd
+        description: price per seat per month times seats times 12, converted to USD and rounded to the cent.
+
+  - name: int_halcyon_customer_arr_day
+    description: >
+      Halcyon ARR assigned to the consuming customer. Direct ARR stays with the
+      buyer. Wholesale ARR is spread across the MSP's resale customers by seats.
+      An unsold pool is not assigned to anyone.
+    columns:
+      - name: usage_date
+        description: Day the allocation applies.
+        data_tests: [not_null]
+      - name: customer_id
+        description: Customer the ARR is attributed to. Never an MSP id.
+        data_tests: [not_null]
+      - name: direct_arr_usd
+        description: ARR from direct contracts, already in USD.
+      - name: wholesale_arr_usd
+        description: This customer's seat-weighted share of an MSP pool. Unrounded, so shares still sum to the pool.
+      - name: halcyon_arr_unrounded
+        description: Direct plus wholesale before the cent rounding. Daily revenue divides this by 365.
+      - name: halcyon_arr_usd
+        description: Same total rounded to the cent. The NRR bridge uses this.
+      - name: billing_msp_id
+        description: MSP whose pool funded the wholesale share. Null on direct paper. This is billing, not who operates the SOC.
+
+  - name: int_halcyon_arr_snapshot
+    description: >
+      Month-end Halcyon ARR by customer, plus an opening balance the day before
+      the first month. After a logo's first positive month, later months keep
+      the customer at zero so churn stays in the base.
+    columns:
+      - name: snapshot_date
+        description: Month-end, or the opening day. The last month uses the extract's as-of date when that month is incomplete.
+        data_tests: [not_null]
+      - name: snapshot_role
+        description: opening is only the prior balance. month_end is a bridge and cohort point.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['opening', 'month_end']
+      - name: customer_id
+        description: Customer whose ARR is snapshotted.
+        data_tests: [not_null]
+      - name: arr_usd
+        description: Halcyon ARR that day. Zero means the logo is retained in the base after churn.
+
+  - name: int_halcyon_arr_bridge
+    description: >
+      Monthly ARR bridge. NRR is (starting + expansion - contraction - churn) / starting.
+      GRR drops expansion. Both are null when starting ARR is zero. A logo that
+      returns from zero counts as new, not expansion.
+    columns:
+      - name: month
+        description: Calendar month of the ending snapshot, YYYY-MM.
+        data_tests:
+          - unique
+          - not_null
+      - name: starting_arr
+        description: ARR of logos that were positive on the previous snapshot.
+      - name: new_arr
+        description: ARR of logos that were zero or absent and are positive now.
+      - name: expansion_arr
+        description: Increase for logos that were already positive and grew.
+      - name: contraction_arr
+        description: Decrease for logos that stayed positive and shrank. A drop to zero is churn, not contraction.
+      - name: churned_arr
+        description: ARR lost from logos that went to zero.
+      - name: ending_arr
+        description: starting + new + expansion - contraction - churn.
+      - name: nrr
+        description: Net revenue retention. Null when the month opens from zero.
+      - name: grr
+        description: Gross revenue retention. Excludes expansion. Null when the month opens from zero.
+      - name: starting_logos
+        description: Count of customers with ARR greater than zero at the open.
+      - name: new_logos
+        description: Count of customers who arrived or returned from zero.
+      - name: churned_logos
+        description: Count of customers who went to zero.
+      - name: ending_logos
+        description: Count of customers with ARR greater than zero at the close.
+      - name: logo_churn
+        description: Churned logos divided by starting logos. Null when the month opens with no logos.
+
+  - name: int_halcyon_cohort_nrr
+    description: >
+      NRR of each first-revenue cohort in every later month. Lost logos stay in
+      the denominator's base and in the numerator at zero.
+    columns:
+      - name: cohort_month
+        description: First month the customer had positive Halcyon ARR.
+        data_tests: [not_null]
+      - name: month
+        description: Month being measured. Always on or after the cohort month.
+        data_tests: [not_null]
+      - name: logos
+        description: Customers in the cohort. The count does not shrink when a logo churns.
+      - name: base_arr
+        description: Cohort ARR in the cohort month. The denominator for every later month.
+      - name: arr_usd
+        description: Cohort ARR in the measured month, with churned logos at zero.
+      - name: nrr
+        description: arr_usd divided by base_arr.
+
+  - name: int_halcyon_customer_day_meters
+    description: >
+      Usage meters for a customer-day. Retained gigabytes come from the lake,
+      which already applied plan retention and paid add-ons. weighted_scanned_gb
+      has the tier multiple baked in.
+    columns:
+      - name: usage_date
+        description: Calendar day.
+        data_tests: [not_null]
+      - name: customer_id
+        description: Tenant.
+        data_tests: [not_null]
+      - name: devices_active
+        description: Distinct devices that uploaded. Zero is a real value, not a missing row.
+      - name: gb_ingested
+        description: All sources, not only the endpoint sensor.
+      - name: events
+        description: All sources. Compute COGS uses this, not the endpoint count alone.
+      - name: gb_hot
+        description: Gigabytes still inside the hot window.
+      - name: gb_cold
+        description: Gigabytes retained past the hot window.
+      - name: overage_revenue
+        description: Ingest overage plus the daily slice of a retention add-on. Revenue, not COGS.
+      - name: weighted_scanned_gb
+        description: Egress scanned gigabytes times the tier multiple. Query COGS multiplies this by the base scan rate.
+      - name: egress_gb
+        description: Gigabytes that left the tenant. Not the same as scanned gigabytes.
+
+  - name: int_halcyon_cogs_components
+    description: >
+      Customer-day COGS. Storage is a monthly rate divided by the number of
+      days in that month. Fixed pools are allocated only to tenants that uploaded.
+      Each component is rounded to the cent before the total is summed.
+    columns:
+      - name: usage_date
+        description: Calendar day being priced.
+        data_tests: [not_null]
+      - name: customer_id
+        description: Tenant being priced.
+        data_tests: [not_null]
+      - name: devices_active
+        description: Active devices. Zero means the fixed pools skip this tenant.
+      - name: ingest_cost
+        description: gb_ingested times the ingest rate.
+      - name: hot_storage_cost
+        description: gb_hot times the hot monthly rate, divided by days in the month.
+      - name: cold_storage_cost
+        description: gb_cold times the cold monthly rate, divided by days in the month.
+      - name: compute_cost
+        description: Events divided by one million, times the compute rate. Query scans are separate.
+      - name: query_scan_cost
+        description: Tier-weighted scanned gigabytes times the base scan rate.
+      - name: egress_cost
+        description: Downloaded gigabytes times the egress rate. The app's daily_cogs total leaves this out.
+      - name: allocated_cost
+        description: This tenant's share of support, SOC tooling, and threat intel for the day.
+      - name: total_cogs
+        description: Sum of the cent-rounded components, including egress.
+
+  - name: int_halcyon_book_arr
+    description: >
+      One row. Run-rate ARR Halcyon bills on active contracts it sells, in USD.
+      Resale ARR is what customers pay MSPs and is not part of halcyon_arr_usd.
+    columns:
+      - name: halcyon_arr_usd
+        description: Active contracts whose seller is halcyon, converted at the demo FX rates.
+        data_tests: [not_null]
+      - name: resale_arr_usd
+        description: Active msp_customer contracts converted to USD. Not Halcyon revenue.
+      - name: halcyon_licensed_seats
+        description: Seats on active direct contracts plus active wholesale pools. The utilization denominator for the book.

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Telemetry{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Audit</p>
+    <h1>Telemetry</h1>
+  </div>
+  <p class="page-note">{{ total }} matching events. The append-only file is rotated. This table reads the local query store.</p>
+</header>
+{% if error %}
+<p class="form-error" role="alert">{{ error }}</p>
+{% endif %}
+<form class="filters" method="get" action="/telemetry">
+  <label>Actor <input name="actor" value="{{ filters.actor }}" placeholder="analyst"></label>
+  <label>Action
+    <input name="action" list="action-names" value="{{ filters.action }}" placeholder="auth.login">
+    <datalist id="action-names">
+      {% for name in actions %}
+      <option value="{{ name }}"></option>
+      {% endfor %}
+    </datalist>
+  </label>
+  <label>Result
+    <select name="result">
+      <option value="">Any</option>
+      {% for item in ["success", "failure", "denied"] %}
+      <option value="{{ item }}" {% if filters.result == item %}selected{% endif %}>{{ item }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Source
+    <select name="source">
+      <option value="">Any</option>
+      {% for item in ["ui", "api"] %}
+      <option value="{{ item }}" {% if filters.source == item %}selected{% endif %}>{{ item }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Since <input name="since" value="{{ filters.since }}" placeholder="2026-11-24T00:00:00Z"></label>
+  <label>Until <input name="until" value="{{ filters.until }}" placeholder="2026-11-24T23:59:59Z"></label>
+  <button class="btn" type="submit">Filter</button>
+</form>
+<div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Time</th>
+        <th>Actor</th>
+        <th>Source</th>
+        <th>Action</th>
+        <th>Target</th>
+        <th>Result</th>
+        <th>IP</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for event in events %}
+      <tr>
+        <td class="mono">{{ event.timestamp }}</td>
+        <td>{{ event.actor }}</td>
+        <td>{{ event.source }}</td>
+        <td class="mono">{{ event.action }}</td>
+        <td class="mono">{{ event.target }}</td>
+        <td><span class="pill {{ event.result }}">{{ event.result }}</span></td>
+        <td class="mono">{{ event.source_ip }}</td>
+        <td><button class="btn tiny" type="button" data-expand="event-{{ event.id }}">JSON</button></td>
+      </tr>
+      <tr id="event-{{ event.id }}" class="json-row" hidden>
+        <td colspan="8"><pre>{{ event|pretty }}</pre></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="empty">No events match this filter.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if total > limit %}
+<nav class="pager">
+  {% if filters.offset > 0 %}
+  <a class="btn" href="/telemetry?actor={{ filters.actor }}&action={{ filters.action }}&result={{ filters.result }}&source={{ filters.source }}&since={{ filters.since }}&until={{ filters.until }}&offset={{ filters.offset - limit if filters.offset > limit else 0 }}">Previous</a>
+  {% endif %}
+  {% if filters.offset + limit < total %}
+  <a class="btn" href="/telemetry?actor={{ filters.actor }}&action={{ filters.action }}&result={{ filters.result }}&source={{ filters.source }}&since={{ filters.since }}&until={{ filters.until }}&offset={{ filters.offset + limit }}">Next</a>
+  {% endif %}
+</nav>
+{% endif %}
+{% endblock %}

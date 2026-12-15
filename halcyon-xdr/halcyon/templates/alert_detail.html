@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "macros.html" import sev, pill %}
+{% block title %}Alert {{ alert.id }}{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/alerts">Alerts</a> / {{ alert.id }}</p>
+<header class="page-head">
+  <div>
+    <p class="eyebrow">{{ alert.detection_name }}</p>
+    <h1>{{ alert.title }}</h1>
+  </div>
+  <div class="head-pills">{{ sev(alert.severity) }} {{ pill(alert.status) }}</div>
+</header>
+<section class="split detail">
+  <article class="card">
+    <p class="summary">{{ alert.summary }}</p>
+    {% if alert.last_note %}
+    <p class="note-line"><span>Latest note</span> {{ alert.last_note }}</p>
+    {% endif %}
+    <div class="action-grid">
+      <button class="btn" type="button" data-action data-url="/api/v1/alerts/{{ alert.id }}/acknowledge" data-success="Alert acknowledged">Acknowledge</button>
+      <button class="btn" type="button" data-action data-url="/api/v1/alerts/{{ alert.id }}/escalate" data-body='{"note":"Escalated from the console."}' data-success="Alert escalated">Escalate</button>
+      <form data-json data-url="/api/v1/alerts/{{ alert.id }}/close" data-success="Alert closed">
+        <input name="reason" placeholder="Close note (optional)" maxlength="2000">
+        <button class="btn danger" type="submit">Close</button>
+      </form>
+      <form data-json data-url="/api/v1/alerts/{{ alert.id }}/assign" data-success="Alert assigned">
+        <select name="assignee_id" data-type="int">
+          {% for person in directory %}
+          <option value="{{ person.id }}" {% if person.id == alert.assignee_id %}selected{% endif %}>{{ person.username }} · {{ person.role }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn" type="submit">Assign</button>
+      </form>
+    </div>
+    <p class="muted">Viewers can press these. The API records the denial. Nothing is sent to a real endpoint.</p>
+  </article>
+  <aside class="card meta-card">
+    <dl>
+      <div><dt>Host</dt><dd>{% if alert.hostname %}<a href="/hosts/{{ alert.host_id }}">{{ alert.hostname }}</a>{% else %}—{% endif %}</dd></div>
+      <div><dt>Assignee</dt><dd>{{ alert.assignee or "Unassigned" }}</dd></div>
+      <div><dt>Opened</dt><dd>{{ alert.created_at|ago }}</dd></div>
+      <div><dt>Updated</dt><dd>{{ alert.updated_at|ago }}</dd></div>
+      <div><dt>Record</dt><dd class="mono">alert:{{ alert.id }}</dd></div>
+    </dl>
+  </aside>
+</section>
+{% endblock %}

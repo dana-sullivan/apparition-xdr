@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}MSPs{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Channel</p>
+    <h1>Service providers</h1>
+  </div>
+  <p class="page-note">Fictional MSPs, MSSPs, an MDR desk, and a reseller. Small tenants usually sit with a partner. Large ones keep their own SOC.</p>
+</header>
+{% if not msps %}
+<section class="card"><p class="muted">No providers yet. Generate usage with <code>python -m simulator.devices --backfill-days 180</code>.</p></section>
+{% else %}
+<div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Provider</th>
+        <th>Type</th>
+        <th>HQ</th>
+        <th>Services</th>
+        <th>Tier</th>
+        <th>People</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for msp in msps %}
+      <tr>
+        <td><strong>{{ msp.name }}</strong><small>{{ msp.description }}</small></td>
+        <td>{{ msp.msp_type }}</td>
+        <td>{{ msp.city }}, {{ msp.country }}<small>{{ msp.region }}</small></td>
+        <td>{{ msp.services }}</td>
+        <td>{{ msp.partner_tier }}</td>
+        <td>{{ msp.employee_count }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<section class="card" style="margin-top: 14px">
+  <h2>Relationships</h2>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>Provider</th>
+          <th>Type</th>
+          <th>Billing</th>
+          <th>Start</th>
+          <th>End</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in relationships %}
+        <tr>
+          <td>{{ row.customer_name }}<small>{{ row.customer_id }}</small></td>
+          <td>{{ row.msp_name }}</td>
+          <td>{{ row.relationship_type }}</td>
+          <td>{{ row.billing }}</td>
+          <td class="mono">{{ row.start_date }}</td>
+          <td class="mono">{{ row.end_date or "open" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

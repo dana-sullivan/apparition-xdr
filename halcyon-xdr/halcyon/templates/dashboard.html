@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "macros.html" import sev, pill %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Lab overview</p>
+    <h1>Detection queue</h1>
+  </div>
+  <p class="page-note">Counts come from the local simulation database. Refresh after you work an alert.</p>
+</header>
+
+<section class="stats">
+  <article class="stat">
+    <span>Open alerts</span>
+    <b>{{ board.counts.open_alerts }}</b>
+  </article>
+  <article class="stat critical">
+    <span>Critical open</span>
+    <b>{{ board.counts.critical_open }}</b>
+  </article>
+  <article class="stat">
+    <span>Isolated endpoints</span>
+    <b>{{ board.counts.isolated_hosts }}</b>
+  </article>
+  <article class="stat">
+    <span>Open incidents</span>
+    <b>{{ board.counts.open_incidents }}</b>
+  </article>
+</section>
+
+<section class="split">
+  <article class="card">
+    <header class="card-head">
+      <h2>Open alerts by severity</h2>
+    </header>
+    {% set total = board.severity.critical + board.severity.high + board.severity.medium + board.severity.low %}
+    <div class="mix" aria-hidden="true">
+      {% if total %}
+        <span class="mix-seg critical" style="flex: {{ board.severity.critical }} 1 0"></span>
+        <span class="mix-seg high" style="flex: {{ board.severity.high }} 1 0"></span>
+        <span class="mix-seg medium" style="flex: {{ board.severity.medium }} 1 0"></span>
+        <span class="mix-seg low" style="flex: {{ board.severity.low }} 1 0"></span>
+      {% else %}
+        <span class="mix-empty">No open alerts</span>
+      {% endif %}
+    </div>
+    <ul class="legend">
+      <li><i class="dot critical"></i> Critical {{ board.severity.critical }}</li>
+      <li><i class="dot high"></i> High {{ board.severity.high }}</li>
+      <li><i class="dot medium"></i> Medium {{ board.severity.medium }}</li>
+      <li><i class="dot low"></i> Low {{ board.severity.low }}</li>
+    </ul>
+    <h2 class="subhead">Alerts opened, last 7 days</h2>
+    <div class="bars" role="img" aria-label="Alerts opened over the last seven days">
+      {% for bar in board.chart %}
+      <div class="bar">
+        <em>{{ bar.count }}</em>
+        <div class="bar-track">
+          <div class="bar-fill" style="--pct: {{ bar.pct }}"></div>
+        </div>
+        <span>{{ bar.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </article>
+  <article class="card">
+    <header class="card-head">
+      <h2>Endpoint posture</h2>
+      <a href="/hosts">All hosts</a>
+    </header>
+    <ul class="posture">
+      <li><b>{{ board.counts.online_hosts }}</b><span>online</span></li>
+      <li><b>{{ board.counts.isolated_hosts }}</b><span>isolated</span></li>
+      <li><b>{{ board.counts.offline_hosts }}</b><span>offline</span></li>
+    </ul>
+    <ul class="host-mini">
+      {% for host in board.hosts[:6] %}
+      <li>
+        <a href="/hosts/{{ host.id }}">{{ host.hostname }}</a>
+        {{ pill(host.status) }}
+        {{ sev(host.risk) }}
+      </li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
+
+<section class="split">
+  <article class="card">
+    <header class="card-head">
+      <h2>Recent open alerts</h2>
+      <a href="/alerts">Queue</a>
+    </header>
+    {% if board.recent_alerts %}
+    <ul class="feed">
+      {% for alert in board.recent_alerts %}
+      <li>
+        <a href="/alerts/{{ alert.id }}">{{ alert.title }}</a>
+        <span>{{ sev(alert.severity) }} {{ pill(alert.status) }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">The open queue is clear.</p>
+    {% endif %}
+  </article>
+  <article class="card">
+    <header class="card-head">
+      <h2>Latest audit</h2>
+      <a href="/telemetry">Telemetry</a>
+    </header>
+    {% if events %}
+    <ul class="feed mono">
+      {% for event in events %}
+      <li>
+        <span>{{ event.action }}</span>
+        <em>{{ event.actor }} · {{ event.result }}</em>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">No events yet.</p>
+    {% endif %}
+  </article>
+</section>
+{% endblock %}

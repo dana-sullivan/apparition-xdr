@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "macros.html" import sev, pill %}
+{% block title %}{{ incident.title }}{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/incidents">Incidents</a> / {{ incident.id }}</p>
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Case {{ incident.id }}</p>
+    <h1>{{ incident.title }}</h1>
+  </div>
+  <div class="head-pills">{{ sev(incident.severity) }} {{ pill(incident.status) }}</div>
+</header>
+<section class="split detail">
+  <article class="card">
+    <p class="summary">{{ incident.summary }}</p>
+    <h2 class="subhead">Notes</h2>
+    <ol class="notes">
+      {% for note in incident.notes %}
+      <li>
+        <header><strong>{{ note.author }}</strong><time>{{ note.created_at|ago }}</time></header>
+        <p>{{ note.body }}</p>
+      </li>
+      {% else %}
+      <li class="empty">No notes yet.</li>
+      {% endfor %}
+    </ol>
+    <form data-json data-url="/api/v1/incidents/{{ incident.id }}/notes" data-success="Note added">
+      <label>Add a note
+        <textarea name="body" required maxlength="2000" rows="3" placeholder="Visible to everyone who can open this case"></textarea>
+      </label>
+      <button class="btn" type="submit">Add note</button>
+    </form>
+  </article>
+  <aside class="card stack-form">
+    <h2>Update</h2>
+    <form data-json data-url="/api/v1/incidents/{{ incident.id }}" data-method="PATCH" data-success="Incident updated">
+      <label>Status
+        <select name="status">
+          {% for item in statuses %}
+          <option value="{{ item }}" {% if item == incident.status %}selected{% endif %}>{{ item }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Severity
+        <select name="severity">
+          {% for item in severities %}
+          <option value="{{ item }}" {% if item == incident.severity %}selected{% endif %}>{{ item }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Owner
+        <select name="owner_id" data-type="int">
+          {% for person in directory %}
+          <option value="{{ person.id }}" {% if person.id == incident.owner_id %}selected{% endif %}>{{ person.username }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="btn primary" type="submit">Save</button>
+    </form>
+    <p class="muted">Owner, status, and notes are local records.</p>
+  </aside>
+</section>
+{% endblock %}

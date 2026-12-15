@@ -1,0 +1,7 @@
+select
+    usage_date,
+    customer_id,
+    source_type,
+    gb_ingested,
+    events
+from {{ source('halcyon_raw', 'datalake_daily_ingest') }}
