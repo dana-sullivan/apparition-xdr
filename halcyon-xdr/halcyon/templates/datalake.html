@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Data lake{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Lake</p>
+    <h1>Data lake</h1>
+  </div>
+  <p class="page-note">Metering only. Records hold upload and download sizes, not the events themselves. Longer retention is a paid add-on.</p>
+</header>
+{% if not has_data %}
+<section class="card">
+  <h2>No lake yet</h2>
+  <p class="muted">Rebuild usage with <code>python -m simulator.devices --backfill-days 180</code>. Endpoint gigabytes come from the sensor uploads. The other sources are added on top.</p>
+</section>
+{% else %}
+{% if notice == 'search' %}<p class="muted" style="margin-bottom: 14px">Search recorded. It scanned a slice of the hot tier and did not leave this machine.</p>{% endif %}
+{% if notice == 'hunt' %}<p class="muted" style="margin-bottom: 14px">Threat hunt recorded. It scanned a wider slice of the retained window.</p>{% endif %}
+{% if notice == 'hunt-denied' %}<p class="muted" style="margin-bottom: 14px">That role cannot run a threat hunt. The denial is in the telemetry log.</p>{% endif %}
+{% if notice == 'denied' %}<p class="muted" style="margin-bottom: 14px">That tenant is outside this MSP book.</p>{% endif %}
+<form class="filters" method="get" action="/datalake">
+  <label>Tenant
+    <select name="customer_id">
+      {% for row in entitlements %}
+      <option value="{{ row.customer_id }}" {% if row.customer_id == customer_id %}selected{% endif %}>{{ row.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn" type="submit">Open</button>
+</form>
+{% if latest %}
+<section class="stats">
+  <article class="stat"><span>Retention</span><b>{{ latest.retention_days }}<small class="stat-date">days</small></b></article>
+  <article class="stat"><span>Hot / cold</span><b class="stat-date">{{ latest.hot_days }} hot</b></article>
+  <article class="stat"><span>Stored</span><b class="stat-date">{{ latest.gb_stored }} GB</b></article>
+  <article class="stat"><span>Ingested today</span><b class="stat-date">{{ latest.gb_ingested }} GB</b></article>
+</section>
+<p class="muted">Allowance {{ latest.allowance_gb }} GB. Overage {{ latest.overage_gb }} GB. Ingest cost USD {{ latest.ingest_cost }}, storage USD {{ latest.storage_cost }}, queries USD {{ latest.query_cost }}.</p>
+{% endif %}
+<section class="card" style="margin-top: 14px">
+  <h2>Storage, last {{ storage|length }} days</h2>
+  <div class="bars dense" role="img" aria-label="Stored gigabytes">
+    {% for bar in storage %}
+    <div class="bar">
+      <div class="bar-track"><div class="bar-fill alt" style="--pct: {{ bar.pct }}"></div></div>
+      <span>{% if bar.show %}{{ bar.label }}{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+<div class="table-wrap" style="margin-top: 14px">
+  <table class="data">
+    <thead>
+      <tr><th>Source</th><th>GB ingested</th><th>Events</th></tr>
+    </thead>
+    <tbody>
+      {% for source in sources %}
+      <tr>
+        <td>{{ source.source_type }}</td>
+        <td>{{ source.gb_ingested }}</td>
+        <td>{{ source.events }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if labels %}
+<div class="table-wrap" style="margin-top: 14px">
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Category</th>
+        <th>GB ingested</th>
+        <th>Rows</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in labels %}
+      <tr>
+        <td>{{ row.data_category }}</td>
+        <td>{{ row.gb }}</td>
+        <td>{{ row.batches }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% if egress %}
+<section class="card" style="margin-top: 14px">
+  <h2>Downloads</h2>
+  <p class="muted">Searches, hunts, exports, reports, and API pulls. Scanned GB is read inside the lake. Egress GB is what leaves.</p>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr><th>Activity</th><th>Pulls</th><th>Egress GB</th><th>Scanned GB</th></tr>
+      </thead>
+      <tbody>
+        {% for row in egress %}
+        <tr>
+          <td>{{ row.activity }}</td>
+          <td>{{ row.pulls }}</td>
+          <td>{{ row.gb }}</td>
+          <td>{{ row.scanned_gb }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+<section class="card" style="margin-top: 14px">
+  <h2>Search the lake</h2>
+  <form method="post" action="/datalake/search" class="stack-form">
+    <input type="hidden" name="customer_id" value="{{ customer_id }}">
+    <label>Query
+      <input name="query" maxlength="200" required placeholder="Parent process is a script host">
+    </label>
+    <div class="head-pills">
+      <button class="btn primary" type="submit">Search data lake</button>
+    </div>
+  </form>
+  {% if can_hunt %}
+  <form method="post" action="/datalake/hunt" class="stack-form" style="margin-top: 12px">
+    <input type="hidden" name="customer_id" value="{{ customer_id }}">
+    <label>Hunt
+      <input name="query" maxlength="200" required placeholder="Rare signed binary spawning a shell">
+    </label>
+    <button class="btn" type="submit">Run threat hunt</button>
+  </form>
+  {% endif %}
+</section>
+{% if queries %}
+<section class="card" style="margin-top: 14px">
+  <h2>Recent queries</h2>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr><th>When</th><th>Type</th><th>Actor</th><th>Scanned GB</th><th>Cost</th><th>Text</th></tr>
+      </thead>
+      <tbody>
+        {% for query in queries %}
+        <tr>
+          <td class="mono">{{ query.queried_at }}</td>
+          <td>{{ query.query_type }}</td>
+          <td>{{ query.actor }}</td>
+          <td>{{ query.scanned_gb }}</td>
+          <td>USD {{ query.cost_usd }}</td>
+          <td>{{ query.query_text }}<small>{{ query.origin }}</small></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

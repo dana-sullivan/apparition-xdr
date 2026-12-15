@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Usage{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Product usage</p>
+    <h1>Customers</h1>
+  </div>
+  <p class="page-note">A device is active on a day only if it uploaded sensor data that day. These customers and devices are simulated.</p>
+</header>
+{% if summary.devices == 0 %}
+<section class="card">
+  <h2>No usage data yet</h2>
+  <p class="muted">From the project folder, generate history with <code>python -m simulator.devices --backfill-days 180</code>. That writes <code>data/usage.db</code> and <code>data/device_uploads/*.jsonl</code>. Nothing is sent off this machine.</p>
+</section>
+{% else %}
+<form class="filters" method="get" action="/usage">
+  <label>Book
+    <select name="msp_id">
+      {% if not user.msp_id %}<option value="">All tenants</option><option value="direct" {% if msp_id == 'direct' %}selected{% endif %}>Direct only</option>{% endif %}
+      {% for msp in msps %}
+      <option value="{{ msp.msp_id }}" {% if msp_id == msp.msp_id %}selected{% endif %}>{{ msp.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn" type="submit">Filter</button>
+</form>
+<section class="stats">
+  <article class="stat"><span>Customers</span><b>{{ summary.customers }}</b></article>
+  <article class="stat"><span>Enrolled devices</span><b>{{ summary.devices }}</b></article>
+  <article class="stat"><span>Active devices</span><b>{{ summary.latest_active_devices }}</b></article>
+  <article class="stat"><span>Latest day</span><b class="stat-date">{{ summary.end }}</b></article>
+</section>
+<section class="card" style="margin-top: 14px">
+  <header class="card-head">
+    <h2>Daily active devices, last {{ days }} days</h2>
+  </header>
+  <div class="bars dense" role="img" aria-label="Daily active devices">
+    {% for bar in series %}
+    <div class="bar">
+      <em>{{ bar.count }}</em>
+      <div class="bar-track">
+        <div class="bar-fill" style="--pct: {{ bar.pct }}"></div>
+      </div>
+      <span>{% if bar.show_label %}{{ bar.label }}{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+<div class="table-wrap" style="margin-top: 14px">
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Customer</th>
+        <th>Industry</th>
+        <th>Plan</th>
+        <th>HQ</th>
+        <th>Employees</th>
+        <th>Devices</th>
+        <th>Active {{ summary.end }}</th>
+        <th>Utilization</th>
+        <th>Partner</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for customer in customers %}
+      <tr>
+        <td><strong>{{ customer.name }}</strong><small>{{ customer.city }}, {{ customer.country }} · since {{ customer.signup_date }}</small><small>{{ customer.description }}</small></td>
+        <td>{{ customer.industry }}</td>
+        <td>{{ customer.plan }}</td>
+        <td>{{ customer.region }}</td>
+        <td>{{ customer.employee_count }}</td>
+        <td>{{ customer.device_count }}</td>
+        <td>{{ customer.latest_active_devices }}</td>
+        <td>{{ customer.utilization_label }}{% if customer.utilization_position %}<small>{{ customer.utilization_position }}</small>{% endif %}</td>
+        <td>{{ customer.partner }}<small>{{ customer.relationship_type }}</small></td>
+        <td><span class="pill {{ customer.status }}">{{ customer.status }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+{% macro sev(level) -%}
+<span class="sev {{ level }}"><i></i>{{ level }}</span>
+{%- endmacro %}
+
+{% macro pill(value) -%}
+<span class="pill {{ value }}">{{ value }}</span>
+{%- endmacro %}

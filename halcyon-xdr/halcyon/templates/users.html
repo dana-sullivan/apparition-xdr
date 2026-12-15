@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Team</p>
+    <h1>Users</h1>
+  </div>
+  <p class="page-note">Seeded personas for the simulated SOC. API keys stay on the Settings page for platform admins.</p>
+</header>
+<div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Person</th>
+        <th>Role</th>
+        <th>Last login</th>
+        <th>Logins</th>
+        <th>Activity</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for person in people %}
+      <tr>
+        <td>
+          <strong>{{ person.display_name }}</strong>
+          <small>{{ person.username }} · {{ person.email or "no email" }}</small>
+        </td>
+        <td><span class="role {{ person.role }}">{{ person.role_label }}</span></td>
+        <td class="mono">{{ person.last_login_at|ago if person.last_login_at else "never" }}</td>
+        <td>{{ person.login_count }}</td>
+        <td>{{ person.activity_count }}</td>
+      </tr>
+      <tr>
+        <td colspan="5">
+          {% set history = histories.get(person.username, []) %}
+          {% if history %}
+          <ul class="feed tight">
+            {% for event in history %}
+            <li>
+              <span class="mono">{{ event.timestamp }}</span>
+              <em>{{ event.result }} · {{ event.source }} · {{ event.source_ip }}</em>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="empty">No login attempts recorded yet.</p>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty">No users.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

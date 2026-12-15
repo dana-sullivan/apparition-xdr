@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "macros.html" import sev, pill %}
+{% block title %}Incidents{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Cases</p>
+    <h1>Incidents</h1>
+  </div>
+  <p class="page-note">Cases live in the local database. Creating one does not page anyone.</p>
+</header>
+<section class="split">
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Incident</th>
+          <th>Severity</th>
+          <th>Status</th>
+          <th>Owner</th>
+          <th>Notes</th>
+          <th>Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for incident in incidents %}
+        <tr>
+          <td><a class="row-link" href="/incidents/{{ incident.id }}">{{ incident.title }}</a></td>
+          <td>{{ sev(incident.severity) }}</td>
+          <td>{{ pill(incident.status) }}</td>
+          <td>{{ incident.owner or "—" }}</td>
+          <td>{{ incident.note_count }}</td>
+          <td class="mono">{{ incident.updated_at|ago }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="empty">No incidents yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <form class="card stack-form" data-json data-url="/api/v1/incidents" data-success="Incident opened">
+    <h2>New incident</h2>
+    <label>Title <input name="title" required minlength="3" maxlength="160" placeholder="Short case name"></label>
+    <label>Severity
+      <select name="severity">
+        {% for item in severities %}
+        <option value="{{ item }}" {% if item == 'medium' %}selected{% endif %}>{{ item }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Summary <textarea name="summary" required maxlength="2000" rows="4" placeholder="What the simulation should remember"></textarea></label>
+    <button class="btn primary" type="submit">Create incident</button>
+  </form>
+</section>
+{% endblock %}

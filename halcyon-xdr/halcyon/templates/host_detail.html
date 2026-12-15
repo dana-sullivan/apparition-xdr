@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "macros.html" import sev, pill %}
+{% block title %}{{ host.hostname }}{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/hosts">Endpoints</a> / {{ host.hostname }}</p>
+<header class="page-head">
+  <div>
+    <p class="eyebrow">{{ host.os }}</p>
+    <h1>{{ host.hostname }}</h1>
+  </div>
+  <div class="head-pills">{{ sev(host.risk) }} {{ pill(host.status) }}</div>
+</header>
+<section class="split detail">
+  <article class="card">
+    <div class="action-grid">
+      <button class="btn danger" type="button" data-action data-url="/api/v1/hosts/{{ host.id }}/isolate" data-success="Host marked isolated">Isolate</button>
+      <button class="btn" type="button" data-action data-url="/api/v1/hosts/{{ host.id }}/release" data-success="Host released">Release</button>
+      <button class="btn primary" type="button" data-action data-url="/api/v1/hosts/{{ host.id }}/scan" data-success="Simulated scan recorded">Scan</button>
+      <button class="btn" type="button" data-action data-url="/api/v1/hosts/{{ host.id }}/forensics" data-success="Placeholder note recorded">Collect forensics</button>
+    </div>
+    <p class="muted">Scan and forensics pause briefly, then store a canned result. No packets are sent and no files are read.</p>
+    <h2 class="subhead">Simulated scan</h2>
+    {% if host.last_scan %}
+    <pre class="result">{{ host.last_scan|pretty }}</pre>
+    {% else %}
+    <p class="empty">No simulated scan yet.</p>
+    {% endif %}
+    <h2 class="subhead">Simulated forensics</h2>
+    {% if host.last_forensics %}
+    <pre class="result">{{ host.last_forensics|pretty }}</pre>
+    {% else %}
+    <p class="empty">No placeholder forensic note yet.</p>
+    {% endif %}
+  </article>
+  <aside class="card meta-card">
+    <dl>
+      <div><dt>Address</dt><dd class="mono">{{ host.ip }}</dd></div>
+      <div><dt>Agent</dt><dd>{{ host.agent_version }}</dd></div>
+      <div><dt>Last seen</dt><dd>{{ host.last_seen|ago }}</dd></div>
+      <div><dt>Open alerts</dt><dd>{{ host.open_alert_count }}</dd></div>
+    </dl>
+    <h2 class="subhead">Related alerts</h2>
+    <ul class="feed tight">
+      {% for alert in related %}
+      <li><a href="/alerts/{{ alert.id }}">{{ alert.title }}</a> {{ pill(alert.status) }}</li>
+      {% else %}
+      <li class="empty">None on this host.</li>
+      {% endfor %}
+    </ul>
+  </aside>
+</section>
+{% endblock %}
