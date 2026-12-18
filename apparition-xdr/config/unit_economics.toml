@@ -1,0 +1,107 @@
+# Apparition unit-cost assumptions. Edit this file and rebuild usage to change COGS.
+# Amounts are planning rates for the simulation, not a live cloud bill.
+# Bytes below are decimal: 1 MB = 1,000,000 bytes, 1 GB = 1,000,000,000 bytes.
+
+[rates]
+# AWS CloudWatch Logs ingestion, standard class, us-east-1 public price: $0.50/GB.
+# Used as the anchor for a parsed telemetry pipeline (not raw object storage).
+ingest_usd_per_gb = "0.50"
+# S3 Standard is about $0.023/GB-month. Indexed hot telemetry (a small search
+# cluster plus replicas) is planned here at $0.25/GB-month.
+hot_storage_usd_per_gb_month = "0.25"
+# S3 Standard-IA is about $0.0125/GB-month. Cold retention uses $0.012.
+cold_storage_usd_per_gb_month = "0.012"
+# AWS Lambda is $0.20 per million requests plus $0.0000166667 per GB-second.
+# A 128 MB parse for 50 ms is about $0.31 per million events. $0.40 includes
+# a queue and a cheap detection pass.
+compute_usd_per_million_events = "0.40"
+
+[fixed_monthly_usd]
+# Planning figures for a vendor around a few million dollars of ARR.
+# They are not taken from a public price list.
+support = "10000"
+soc_tooling = "4000"
+threat_intel = "6000"
+
+[allocation]
+# Each pool's weights are the share of that pool. Support weights sum to 1.
+# Threat intel is licensed per tenant, so it is split equally across customers
+# that uploaded at least once that day.
+# Support is 40% per active tenant and 60% by active devices.
+# SOC tooling scales with endpoints, so it follows active devices.
+support_by_customer = "0.40"
+support_by_device = "0.60"
+soc_tooling_by_device = "1"
+threat_intel_by_customer = "1"
+
+[volume]
+# A laptop ships on the order of 10–20 MB of EDR metadata a day. A server is
+# several times that before industry multipliers. Hospitals and plants sit
+# on top of these bases.
+laptop_megabytes = "15"
+server_megabytes = "130"
+laptop_events_per_megabyte = "70"
+server_events_per_megabyte = "110"
+jitter = "0.12"
+
+[os_multiplier]
+"Windows 11" = "1.00"
+"Windows Server 2022" = "1.20"
+"macOS 14" = "0.70"
+"macOS 15" = "0.70"
+"Ubuntu 24.04" = "1.10"
+
+[industry_multiplier]
+Hospital = "8.0"
+Healthcare = "1.5"
+Banking = "3.8"
+"Credit union" = "1.15"
+Legal = "0.55"
+Retail = "0.85"
+University = "0.50"
+Government = "1.05"
+Energy = "2.1"
+Manufacturing = "1.45"
+Technology = "0.75"
+MSSP = "1.35"
+
+[retention.starter]
+hot_days = 30
+total_days = 30
+
+[retention.business]
+hot_days = 30
+total_days = 90
+
+[retention.enterprise]
+hot_days = 90
+total_days = 365
+
+[retention.mssp]
+hot_days = 45
+total_days = 180
+
+[datalake]
+# Amazon Athena is $5 per TB scanned, which is $0.005 per GB.
+query_usd_per_gb = "0.005"
+# Ingest overage is priced under the $0.50 ingest COGS, so a heavy tenant
+# does not become profitable by bursting past its allowance.
+overage_usd_per_gb = "0.30"
+# Paid retention step-up, per licensed seat per month.
+retention_addon_usd_per_seat_month = "1.50"
+# Paid extension of the hot window, per licensed seat per month.
+hot_addon_usd_per_seat_month = "2.50"
+# AWS data transfer out to the internet is about $0.09/GB (us-east-1, first 10 TB).
+egress_usd_per_gb = "0.09"
+# hourly keeps one metadata row per hour. daily keeps one per day. Both are sizes, not payloads.
+grain = "hourly"
+# class splits endpoint uploads by laptop/server and OS family. source collapses that.
+# device writes one row per device and is used only when the row cap allows it.
+detail = "class"
+max_transfer_rows = 800000
+
+[datalake.allowance_gb_per_seat_day]
+starter = "0.03"
+business = "0.05"
+enterprise = "0.12"
+mssp = "0.08"

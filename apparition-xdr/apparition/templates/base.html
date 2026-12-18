@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <title>{% block title %}Apparition{% endblock %} · Apparition XDR</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css?v=6">
+</head>
+<body>
+  <div class="app">
+    <aside class="rail">
+      <a class="brand" href="/">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 2.5 28.5 9.8v12.4L16 29.5 3.5 22.2V9.8L16 2.5z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M10.2 18.2 16 12.6l5.8 5.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>
+          <strong>Apparition</strong>
+          <em>XDR · simulation</em>
+        </span>
+      </a>
+      <nav class="nav">
+        <p>Overview</p>
+        <a class="{% if active == 'dashboard' %}current{% endif %}" href="/">Dashboard</a>
+        <a class="{% if active == 'usage' %}current{% endif %}" href="/usage">Usage</a>
+        <a class="{% if active == 'msps' %}current{% endif %}" href="/msps">MSPs</a>
+        <a class="{% if active == 'contracts' %}current{% endif %}" href="/contracts">Contracts</a>
+        <a class="{% if active == 'economics' %}current{% endif %}" href="/economics">Economics</a>
+        <a class="{% if active == 'datalake' %}current{% endif %}" href="/datalake">Data lake</a>
+        <p>Detection</p>
+        <a class="{% if active == 'alerts' %}current{% endif %}" href="/alerts">Alerts</a>
+        <a class="{% if active == 'hosts' %}current{% endif %}" href="/hosts">Endpoints</a>
+        <a class="{% if active == 'incidents' %}current{% endif %}" href="/incidents">Incidents</a>
+        <p>System</p>
+        <a class="{% if active == 'telemetry' %}current{% endif %}" href="/telemetry">Telemetry</a>
+        <a class="{% if active == 'users' %}current{% endif %}" href="/users">Users</a>
+        <a class="{% if active == 'settings' %}current{% endif %}" href="/settings">Settings</a>
+        <a href="/docs">API docs</a>
+      </nav>
+      <div class="rail-foot">
+        <span>Mock 1.0</span>
+        <span>No live sensors</span>
+      </div>
+    </aside>
+    <button class="scrim" type="button" data-nav-close aria-label="Close menu"></button>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="nav-toggle" type="button" data-nav-toggle aria-label="Open menu">Menu</button>
+          <span class="sim-pill">Simulation · localhost · no live response</span>
+        </div>
+        <div class="topbar-right">
+          {% if user %}
+          <span class="who">
+            <strong>{{ user.display_name }}</strong>
+            <em class="role {{ user.role }}">{{ user.role }}</em>
+          </span>
+          <form method="post" action="/logout">
+            <button class="btn ghost" type="submit">Log out</button>
+          </form>
+          {% else %}
+          <a class="btn ghost" href="/login">Sign in</a>
+          {% endif %}
+        </div>
+      </header>
+      <main class="content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  <div class="toaster" data-toaster aria-live="polite"></div>
+  <div class="key-panel" data-key-reveal hidden>
+    <p>New API key for <strong data-key-user></strong></p>
+    <code data-key-value></code>
+    <p class="muted">Copy it now. It is stored for admins and is not written to the telemetry log.</p>
+    <button type="button" class="btn tiny" data-key-dismiss>Dismiss</button>
+  </div>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

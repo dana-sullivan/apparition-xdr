@@ -10,7 +10,7 @@ venv/
 profiles.yml
 
 # simulator extracts and other local data
-halcyon-xdr/data/
+apparition-xdr/data/
 
 # python
 __pycache__/

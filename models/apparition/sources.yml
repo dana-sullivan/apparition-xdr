@@ -1,0 +1,74 @@
+version: 2
+
+sources:
+  - name: apparition_raw
+    description: >
+      Full reload of the Apparition simulator into Postgres. The loader truncates
+      this schema and COPY-loads it. App rollups (daily_cogs, monthly_arr_bridge,
+      monthly_unit_economics) are the simulator's own numbers, kept so a mart
+      can be reconciled. The marts recompute ARR, NRR, COGS, and margin from
+      contracts, uploads, lake meters, and unit_economics_rates.
+    schema: apparition_raw
+    tables:
+      - name: customers
+        description: One row per fictional tenant, including customers who have already churned.
+      - name: devices
+        description: Enrolled endpoints. device_count on the customer is the fleet size, not the active count.
+      - name: device_daily_uploads
+        description: >
+          One check-in per device per day it uploaded. A device with no row that
+          day is not active. This is the definition of an active device.
+      - name: msps
+        description: The six partner firms. Copperline resells and does not operate a SOC.
+      - name: customer_msp_relationships
+        description: >
+          Operating and resale history. end_date is exclusive. resale_only does
+          not operate the tenant, so those devices stay on the direct count.
+      - name: contracts
+        description: >
+          Direct paper, MSP wholesale pools, and MSP-to-customer resale.
+          in_negotiation quotes are not booked. annual_recurring_revenue is the
+          current seat count times the current price times 12, in the contract currency.
+      - name: contract_seat_changes
+        description: Mid-term seat amendments. Historical seats start at seats_before of the earliest change.
+      - name: invoices
+        description: Issued invoices. status late covers both paid-late and still-open past due; paid_date distinguishes them.
+      - name: payments
+        description: Cash applied to an invoice. Open late invoices have no payment row.
+      - name: unit_economics_rates
+        description: >
+          Planning rates, FX, and scan-tier multiples written by the loader from
+          config/unit_economics.toml and the app's fixed FX table. dbt prices COGS from this table.
+      - name: cost_assumptions
+        description: The simulator's own copy of the rate card. Not used by the marts.
+      - name: daily_cogs
+        description: >
+          Simulator COGS by customer-day. Query scans are folded into compute_cost
+          and egress is omitted. Kept for reconciliation with mart_apparition_daily_cogs.
+      - name: monthly_unit_economics
+        description: Simulator monthly margin. Recognized revenue is Apparition ARR / 365 plus usage charges. Egress is not in total_cogs.
+      - name: monthly_customer_arr
+        description: Simulator month-end Apparition ARR by customer, with lost logos retained at zero.
+      - name: monthly_arr_bridge
+        description: Simulator NRR and GRR bridge. The dbt bridge is recomputed and should match this within rounding.
+      - name: datalake_sources
+        description: The seven feeds configured for each tenant.
+      - name: datalake_entitlements
+        description: Retention, hot window, allowance, and overage price in force for the tenant.
+      - name: datalake_daily_ingest
+        description: Gigabytes and events by customer, day, and source type. Endpoint bytes match the sensor uploads.
+      - name: datalake_storage_daily
+        description: >
+          Retained hot and cold gigabytes after plan retention and paid add-ons,
+          plus the simulator's own cost columns and overage revenue (ingest overage plus retention add-on).
+      - name: datalake_transfers
+        description: >
+          Metering rows, not payloads. Default grain is hourly. direction ingest
+          is an upload; direction egress is a download. scanned_gb is what a
+          query read; gb on an egress row is what left the tenant.
+      - name: datalake_queries
+        description: Search, hunt, and timeline queries. Exports and API pulls are transfers but not query rows.
+      - name: datalake_manifest
+        description: Grain and detail the simulator used when it wrote the transfers.
+      - name: load_manifest
+        description: One row describing the loader run that produced this schema.
