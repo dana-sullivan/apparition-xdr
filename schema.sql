@@ -1,6 +1,7 @@
 -- Postgres schema for simulated Apparition customer usage.
 -- A device is active on a day if device_daily_uploads has a row for that device on that date.
 -- Load the CSV files from data/exports with COPY after creating these tables.
+-- dana-sullivan/xdr-analytics reads the loaded copy of these tables from schema apparition_raw.
 
 CREATE TABLE customers (
     customer_id TEXT PRIMARY KEY,

@@ -1,19 +1,24 @@
-# dbt
-target/
-dbt_packages/
-logs/
-
 # local environments and credentials
 .venv/
 venv/
 .env
-profiles.yml
-
-# simulator extracts and other local data
-apparition-xdr/data/
 
 # python
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
+
+# generated simulation data and extracts
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+telemetry.jsonl
+telemetry.jsonl.*
+
+.DS_Store
