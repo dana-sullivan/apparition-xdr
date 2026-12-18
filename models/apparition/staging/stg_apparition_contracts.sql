@@ -1,0 +1,23 @@
+select
+    contract_id,
+    contract_type,
+    seller,
+    buyer,
+    start_date,
+    end_date,
+    term_months,
+    auto_renew,
+    status,
+    licensed_seats,
+    price_per_seat_per_month,
+    list_price,
+    discount_pct,
+    billing_frequency,
+    payment_terms,
+    currency,
+    total_contract_value,
+    annual_recurring_revenue,
+    overage_policy,
+    plan,
+    description
+from {{ source('apparition_raw', 'contracts') }}

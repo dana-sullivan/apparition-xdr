@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ status }}{% endblock %}
+{% block content %}
+<section class="card error-card">
+  <p class="eyebrow">{{ status }}</p>
+  <h1>{{ message }}</h1>
+  <p class="muted">This is still the Apparition simulation. Nothing was sent off the machine.</p>
+  <a class="btn" href="/">Back to the dashboard</a>
+</section>
+{% endblock %}

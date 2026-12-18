@@ -1,4 +1,4 @@
-name: halcyon
+name: apparition
 version: '1.0.0'
 config-version: 2
 
@@ -18,11 +18,11 @@ clean-targets:
   - "dbt_packages"
 
 # Models are built in the dbt Cloud environment schema (the profile target schema).
-# Do not set +schema. Sources are read from Postgres schema halcyon_raw.
+# Do not set +schema. Sources are read from Postgres schema apparition_raw.
 models:
-  halcyon:
-    halcyon:
-      +tags: ["halcyon"]
+  apparition:
+    apparition:
+      +tags: ["apparition"]
       staging:
         +materialized: view
       intermediate:
