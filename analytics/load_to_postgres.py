@@ -6,14 +6,16 @@ the SQLite tables into schema ``apparition_raw``. Connection settings come from
 the environment. The password is never printed.
 
 Default extract: 16 customers, 6 MSPs, full fleet, 240 days, hourly lake
-metering. That is sized for roughly 600–900 MB once dbt has built the marts,
-under the 1024 MB cap. ``--bigger`` asks for 365 days and still will not load
-a database that projects over the cap.
+metering. That is sized for roughly 600–900 MB once
+``dana-sullivan/xdr-analytics`` has built the marts, under the 1024 MB cap.
+``--bigger`` asks for 365 days and still will not load a database that
+projects over the cap.
 
 The cap covers raw tables (heap, indexes, TOAST) plus an allowance for the
-dbt tables. Views are treated as free. If the projection is over the cap the
-loader first rolls lake transfers up to the day, then shortens history, and
-refuses to load if it still does not fit.
+tables built by ``dana-sullivan/xdr-analytics``. Views are treated as free.
+If the projection is over the cap the loader first rolls lake transfers up
+to the day, then shortens history, and refuses to load if it still does not
+fit.
 """
 
 from __future__ import annotations
@@ -113,7 +115,11 @@ def patch_lake_grain(grain: str):
 
 
 def rate_rows() -> list[tuple]:
-    """Unit prices, FX, and scan-tier multiples. dbt pivots this table."""
+    """Unit prices, FX, and scan-tier multiples.
+
+    ``dana-sullivan/xdr-analytics`` pivots this table. This repository only
+    loads the rows.
+    """
     rates = load_assumptions()
     notes = {
         "ingest_usd_per_gb": (rates.ingest_usd_per_gb, "USD per GB", "Parsed telemetry ingest. CloudWatch Logs public price is the anchor."),
@@ -721,10 +727,11 @@ def measure_bytes_per_row(pg, spec: dict, sqlite_conn: sqlite3.Connection) -> tu
 
 
 def estimate_dbt_bytes(counts: dict[str, int]) -> int:
-    """Allowance for dbt tables. Views are free. Marts are aggregates.
+    """Allowance for tables built by ``dana-sullivan/xdr-analytics``.
 
-    The lake usage mart keeps a fraction of the transfer grain, not a second
-    copy of device_daily_uploads. Customer-day marts are a few thousand rows.
+    Views are free. Marts are aggregates. The lake usage mart keeps a
+    fraction of the transfer grain, not a second copy of
+    ``device_daily_uploads``. Customer-day marts are a few thousand rows.
     """
     transfers = counts.get("datalake_transfers", 0)
     storage_days = counts.get("datalake_storage_daily", 0)
@@ -844,7 +851,10 @@ def fit_to_cap(store: UsageStore, pg, cap_bytes: int) -> dict[str, int]:
         return project_bytes(counts, rates, dbt_bytes), counts, dbt_bytes
 
     total, counts, dbt_bytes = projected()
-    print(f"projected total {format_mb(total)} (dbt allowance {format_mb(dbt_bytes)}, cap {format_mb(cap_bytes)})")
+    print(
+        f"projected total {format_mb(total)} "
+        f"(xdr-analytics allowance {format_mb(dbt_bytes)}, cap {format_mb(cap_bytes)})"
+    )
     if total <= cap_bytes:
         sqlite_conn.close()
         return counts
@@ -1022,7 +1032,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--skip-generate", action="store_true", help="Load the sqlite extract already in --data-dir.")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data" / "analytics")
     parser.add_argument("--report-size", action="store_true", help="Print relation sizes and exit without loading.")
-    parser.add_argument("--dbt-schema", default=os.environ.get("DBT_SCHEMA", "devbot"))
+    parser.add_argument(
+        "--dbt-schema",
+        default=os.environ.get("DBT_SCHEMA", "devbot"),
+        help="Schema written by dana-sullivan/xdr-analytics. Default devbot, or DBT_SCHEMA.",
+    )
     return parser.parse_args(argv)
 
 

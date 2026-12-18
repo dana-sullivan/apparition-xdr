@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Print the on-disk size of apparition_raw plus the dbt schema.
+"""Print the on-disk size of apparition_raw plus the analytics schema.
 
 Uses the same PG* environment variables as load_to_postgres.py. The password
-is not printed. DBT_SCHEMA defaults to devbot, matching the DevBot environment.
+is not printed. DBT_SCHEMA defaults to devbot, the schema written by
+dana-sullivan/xdr-analytics. This repository does not build those models.
 """
 
 from __future__ import annotations
